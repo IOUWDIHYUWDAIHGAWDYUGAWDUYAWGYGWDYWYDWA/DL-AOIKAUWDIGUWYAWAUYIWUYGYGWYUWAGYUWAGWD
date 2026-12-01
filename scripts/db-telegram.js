@@ -76,11 +76,12 @@ function getRow(db, sql, params) {
 }
 
 function fmtDur(seconds) {
-    const s = Number(seconds) || 0;
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    if (h > 0) return `${h} sa ${m} dk`;
-    return `${m} dk`;
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    if (h > 0) return `${h} sa ${m} dk ${sec} sn`;
+    return `${m} dk ${sec} sn`;
 }
 
 function fmtDate(d) {

@@ -128,33 +128,34 @@ jobs:
           while kill -0 $BOT_PID 2>/dev/null; do
             sleep 60
 
-            # ?? KES?NT?S?Z DEV?R TESL?M: 5. saate (18000 sn) ula??ld???nda
-            # sonraki run'? hemen s?raya al, son yede?i al ve temizce devret.
+            # 🔄 KESİNTİSİZ DEVİR TESLİM: 5. saate (18000 sn) ulaşıldığında
+            # önce botu temizce durdur (SIGTERM → tüm aktif ses oturumlarını diske yazar),
+            # ardından son yedeği Telegram'a yükleyip sıradaki run'ı başlat.
             if [ $SECONDS -ge $MAX_RUNTIME_SECONDS ] && [ $TRIGGERED_NEXT -eq 0 ]; then
               TRIGGERED_NEXT=1
-              echo "? 5 saatlik ?al??ma s?resi tamamland?. Kesintisiz devir teslim ba?lat?l?yor..."
+              echo "⏳ 5 saatlik çalışma süresi tamamlandı. Kesintisiz devir teslim başlatılıyor..."
+              kill -TERM $BOT_PID 2>/dev/null || true
+              wait $BOT_PID 2>/dev/null || true
               node scripts/db-backup.js || true
               if [ -f .backup-ref.json ]; then
                 git add .backup-ref.json
-                git commit -m "bot: devir teslim ?ncesi son yedek ($(date -u +%FT%TZ))" -q || true
+                git commit -m "bot: devir teslim öncesi son yedek ($(date -u +%FT%TZ))" -q || true
                 git push origin HEAD:main -q 2>&1 || true
               fi
-              echo "?? S?radaki workflow tetikleniyor..."
+              echo "🚀 Sıradaki workflow tetikleniyor..."
               gh workflow run bot.yml || curl -s -X POST \
                 -H "Authorization: token ${GITHUB_TOKEN}" \
                 -H "Accept: application/vnd.github.v3+json" \
                 "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/bot.yml/dispatches" \
                 -d '{"ref":"main"}' || true
-              echo "?? Mevcut bot durduruluyor, s?radaki run g?revi hemen devralacak."
-              kill $BOT_PID 2>/dev/null || true
-              wait $BOT_PID 2>/dev/null || true
+              echo "✅ Devir teslim tamamlandı."
               break
             fi
 
             git fetch origin main -q 2>/dev/null || true
             if ! git diff --quiet HEAD origin/main -- dist ':!dist/data.db' ':!dist/data.db.enc' 2>/dev/null; then
               echo "🔄 Yeni kod algılandı (${GITHUB_SHA:0:7} → $(git rev-parse --short origin/main 2>/dev/null || echo '?') ) — bot yeniden başlatılıyor..."
-              kill $BOT_PID 2>/dev/null
+              kill -TERM $BOT_PID 2>/dev/null || true
               # wait 143 döner (SIGTERM); || true olmadan set -e script'i hata koduyla bitirir
               wait $BOT_PID 2>/dev/null || true
               # Yeni kodu çek; en taze veritabanını koru
@@ -163,6 +164,7 @@ jobs:
               cp -f .db-fresh dist/data.db 2>/dev/null || true
               rm -f .db-fresh
               npm ci --omit=dev >/dev/null 2>&1 || true
+              node dist/start.js deploy-commands.js >/dev/null 2>&1 || true
               node dist/start.js &
               BOT_PID=$!
               LAST_BACKUP=$SECONDS
@@ -200,4 +202,6 @@ jobs:
             fi
           done
 
-          wait $BOT_PID
+          if [ $TRIGGERED_NEXT -eq 0 ]; then
+            wait $BOT_PID
+          fi
