@@ -134,6 +134,7 @@ jobs:
             if [ $SECONDS -ge $MAX_RUNTIME_SECONDS ] && [ $TRIGGERED_NEXT -eq 0 ]; then
               TRIGGERED_NEXT=1
               echo "⏳ 5 saatlik çalışma süresi tamamlandı. Kesintisiz devir teslim başlatılıyor..."
+              touch dist/.planned-restart 2>/dev/null || true
               kill -TERM $BOT_PID 2>/dev/null || true
               wait $BOT_PID 2>/dev/null || true
               node scripts/db-backup.js || true
@@ -155,6 +156,7 @@ jobs:
             git fetch origin main -q 2>/dev/null || true
             if ! git diff --quiet HEAD origin/main -- dist ':!dist/data.db' ':!dist/data.db.enc' 2>/dev/null; then
               echo "🔄 Yeni kod algılandı (${GITHUB_SHA:0:7} → $(git rev-parse --short origin/main 2>/dev/null || echo '?') ) — bot yeniden başlatılıyor..."
+              touch dist/.planned-restart 2>/dev/null || true
               kill -TERM $BOT_PID 2>/dev/null || true
               # wait 143 döner (SIGTERM); || true olmadan set -e script'i hata koduyla bitirir
               wait $BOT_PID 2>/dev/null || true
