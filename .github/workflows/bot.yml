@@ -177,7 +177,7 @@ jobs:
             # ☁️ Yedek her 5 dakikada bir denetlenir; veri değiştiyse SADECE
             # Telegram'a yüklenir (repo'ya asla veri düşmez). Yeni işaretçi varsa
             # hemen commit+push — run çökse bile işaretçi kaybolmaz.
-            if [ $((SECONDS - LAST_BACKUP)) -ge 300 ]; then
+            if [ $((SECONDS - LAST_BACKUP)) -ge 60 ]; then
               LAST_BACKUP=$SECONDS
               node scripts/db-backup.js || echo "⚠️ Telegram yedeği başarısız: $(date -u +%FT%TZ)"
               if [ -f .backup-ref.json ]; then
